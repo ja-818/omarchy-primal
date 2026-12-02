@@ -314,5 +314,15 @@ test("launching from another workspace goes to the Primal one first", function()
   eq(dispatched[1].spec.workspace, "11")
 end)
 
+test("Omarchy's saved name for Primal reaches Hyprland as the Lua layout", function()
+  local rule = { workspace = "11", layout = "primal" }
+  local translated = M.translate_rule(rule)
+  eq(translated.layout, "lua:primal", "translated")
+  eq(translated.workspace, "11", "the rest kept")
+  eq(rule.layout, "primal", "the caller's table untouched")
+  eq(M.translate_rule({ workspace = "12", layout = "scrolling" }).layout, "scrolling", "other layouts")
+  eq(M.translate_rule({ workspace = "13", layout = "lua:primal" }).layout, "lua:primal", "0.1's name")
+end)
+
 print(string.format("%d tests, %d failed", count, failures))
 os.exit(failures == 0 and 0 or 1)

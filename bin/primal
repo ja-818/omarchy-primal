@@ -14,7 +14,7 @@
 set -uo pipefail
 
 PLUGIN_ID=ja818.primal
-LAYOUT=lua:primal
+LAYOUT=lua:primal # Hyprland's name for it; Omarchy's layout files say "primal", which primal.lua translates
 STATE_HOME=${XDG_STATE_HOME:-$HOME/.local/state}
 MODES_DIR=$STATE_HOME/omarchy/workspace-layouts
 LEARNED=$STATE_HOME/primal/apps
@@ -54,10 +54,13 @@ next_mode() {
   fi
 }
 
+# A layout file Primal saved: "primal", or "lua:primal" as version 0.1 wrote it.
+saved_primal() { grep -qE 'mode = "(lua:)?primal"' "$1" 2>/dev/null; }
+
 current_mode() {
   local ws=$1 layout
   layout=$(hyprctl workspaces -j 2>/dev/null | jq -r --arg id "$ws" 'first(.[] | select((.id | tostring) == $id) | .tiledLayout) // empty')
-  if [[ $layout == "$LAYOUT" ]] || grep -qF "\"$LAYOUT\"" "$MODES_DIR/$ws.lua" 2>/dev/null; then
+  if [[ $layout == "$LAYOUT" ]] || saved_primal "$MODES_DIR/$ws.lua"; then
     echo primal
   else
     omarchy-hyprland-workspace-layout-current "$ws"
@@ -97,9 +100,8 @@ refresh_shell() {
 
 # Apply a mode to a workspace and save it the way Omarchy's own toggle does.
 set_mode() {
-  local ws=$1 mode=$2 quiet=${3:-} value=$2 default
-  [[ $mode == primal ]] && value=$LAYOUT
-  local apply="o.workspace_mode({ workspace = \"$ws\", mode = \"$value\" })"
+  local ws=$1 mode=$2 quiet=${3:-} default
+  local apply="o.workspace_mode({ workspace = \"$ws\", mode = \"$mode\" })"
   if ! hyprctl eval "$apply" >/dev/null 2>&1; then
     [[ -n $quiet ]] || notify_layout "$(omarchy-i18n layout.needsReload)"
     return 1
@@ -162,7 +164,7 @@ cmd_off() {
     set_mode "$ws" "$default" quiet
   else
     for file in "$MODES_DIR"/[0-9]*.lua; do
-      [[ -f $file ]] && grep -qF "\"$LAYOUT\"" "$file" || continue
+      saved_primal "$file" || continue
       id=$(basename "$file" .lua)
       set_mode "$id" "$default" quiet || rm -f "$file"
     done

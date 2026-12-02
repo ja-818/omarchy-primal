@@ -804,8 +804,41 @@ function M.reload_learned()
   M.learned = M.load_learned()
 end
 
+-- Omarchy saves each workspace's layout by name (o.workspace_mode) and its scripts and bar read
+-- the name back as plain letters, so Primal is saved as "primal" and handed to Hyprland as its Lua
+-- layout here. Without Primal loaded, "primal" is a layout Hyprland doesn't know, and the
+-- workspace tiles.
+function M.translate_rule(rule)
+  if type(rule) == "table" and rule.layout == M.LAYOUT then
+    local copy = {}
+    for key, value in pairs(rule) do
+      copy[key] = value
+    end
+    copy.layout = M.LAYOUT_NAME
+    return copy
+  end
+  return rule
+end
+
+local function wrap_workspace_rule()
+  local original = rawget(hl, "__primal_workspace_rule") or hl.workspace_rule
+  hl.__primal_workspace_rule = original
+  hl.workspace_rule = function(rule, ...)
+    return original(M.translate_rule(rule), ...)
+  end
+end
+
+local function unwrap_workspace_rule()
+  local original = rawget(hl, "__primal_workspace_rule")
+  if original then
+    hl.workspace_rule = original
+    hl.__primal_workspace_rule = nil
+  end
+end
+
 function M.setup(options)
   if not M.enabled() then
+    unwrap_workspace_rule()
     write_marker("off")
     return M
   end
@@ -817,6 +850,7 @@ function M.setup(options)
     recalculate = M.recalculate,
     layout_msg = M.layout_msg,
   })
+  wrap_workspace_rule()
   hl.window_rule({ name = "primal-instant", match = { tag = M.TAG }, no_anim = true })
 
   hl.on("window.open", function(window)
