@@ -6,12 +6,12 @@ import qs.Ui
 
 // Omarchy's workspaces widget, knowing one more layout. On the workspace a monitor shows, the
 // widget draws that workspace's layout as a shape: a square tiles, a circle scrolls, a triangle
-// floats, and a diamond is Primal. Clicking the shape cycles through all four, as Super + L does.
+// floats, and a star is Primal. Clicking the shape cycles through all four, as Super + L does.
 //
 // It is Omarchy's own widget: this reads Omarchy's Workspaces.qml as it is installed, adds the
-// diamond and Primal's cycle, and creates it here, so everything else follows Omarchy's updates.
+// star and Primal's cycle, and creates it here, so everything else follows Omarchy's updates.
 // Should Omarchy change the lines these two edits hook into, the widget is Omarchy's unchanged
-// (no diamond, Omarchy's cycle) rather than missing from the bar.
+// (no star, Omarchy's cycle) rather than missing from the bar.
 //
 // The manifest declares this a stand-in for omarchy.workspaces: turning Primal on puts it in that
 // widget's place in the bar, and turning Primal off or removing it puts Omarchy's back.
@@ -21,7 +21,7 @@ BarWidget {
   readonly property string omarchyPath: Quickshell.env("OMARCHY_PATH") || "/usr/share/omarchy"
   readonly property string sourcePath: omarchyPath + "/shell/plugins/bar/widgets/Workspaces.qml"
   readonly property string primalTool: String(Qt.resolvedUrl("bin/primal")).replace(/^file:\/\//, "")
-  readonly property string primalGlyph: String.fromCodePoint(0xF070B) // md-rhombus, beside md-square_rounded, -circle, -triangle
+  readonly property string primalGlyph: String.fromCodePoint(0xF04CE) // md-star, beside Omarchy's square, circle and triangle
 
   property Item inner: null
 

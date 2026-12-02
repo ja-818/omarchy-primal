@@ -35,7 +35,7 @@ endorsed by him.
 - **Instant.** Windows on a Primal workspace switch without animation; elsewhere Omarchy's
   animations are untouched.
 - **In the bar.** Omarchy's workspace numbers draw the layout of the workspace you're on as a
-  shape: a square tiles, a circle scrolls, a triangle floats, and a diamond is Primal. Clicking it
+  shape: a square tiles, a circle scrolls, a triangle floats, and a star is Primal. Clicking it
   cycles through all four, as Super + L does.
 
 ## Install
@@ -153,14 +153,14 @@ primal=~/.config/omarchy/plugins/ja818.primal/bin/primal
 - The plugin's service only keeps Hyprland in step with the plugin: turning the plugin on or off
   reloads Hyprland, which loads Primal or leaves it out.
 - The bar widget is Omarchy's own: it reads Omarchy's `Workspaces.qml` as installed, adds the
-  diamond and Primal's cycle to it, and creates it, so everything else follows Omarchy's updates.
+  star and Primal's cycle to it, and creates it, so everything else follows Omarchy's updates.
   The manifest marks it a stand-in for `omarchy.workspaces` (`clonedFrom`), which is how the bar
   swaps one for the other.
 
 ## Limits
 
 - Should an Omarchy update change the two lines of its workspaces widget that Primal edits, the
-  bar shows Omarchy's widget unchanged (no diamond, Omarchy's cycle) until Primal catches up.
+  bar shows Omarchy's widget unchanged (no star, Omarchy's cycle) until Primal catches up.
   Super + L keeps working either way.
 - Tested on one monitor. Off-screen windows wait below their monitor; Hyprland should never draw
   them on another, but multi-monitor setups haven't been tried yet.
