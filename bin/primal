@@ -1,0 +1,242 @@
+#!/bin/bash
+# primal: the command line of Primal, one workspace, one app at a time (an Omarchy plugin).
+#
+#   primal layout [back]    cycle the focused workspace: tiling, scrolling, floating, Primal (Super + L)
+#   primal on [workspace]   make a workspace Primal (the focused one by default)
+#   primal off [workspace]  give a workspace back to Omarchy's default layout; with no workspace, every one
+#   primal keys             the app each key has learned
+#   primal forget [key]     forget what a key learned ("SUPER + SHIFT + K"), or every key
+#   primal status           JSON: whether Primal is on, its workspaces, the learned keys
+#   primal sync [--later]   for the plugin's service: reload Hyprland if Primal's state there is stale
+#
+# Layouts are saved where Omarchy saves its own (~/.local/state/omarchy/workspace-layouts), so they
+# come back at login. Nothing here touches your Hyprland config.
+set -uo pipefail
+
+PLUGIN_ID=ja818.primal
+LAYOUT=lua:primal
+STATE_HOME=${XDG_STATE_HOME:-$HOME/.local/state}
+MODES_DIR=$STATE_HOME/omarchy/workspace-layouts
+LEARNED=$STATE_HOME/primal/apps
+RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+MARKER=$RUNTIME/primal/loaded
+SHELL_JSON=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json
+
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
+
+# Commands run from a key have Hyprland's environment; from elsewhere, find the running instance.
+if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} && -d $RUNTIME/hypr ]]; then
+  HYPRLAND_INSTANCE_SIGNATURE=$(ls -t "$RUNTIME/hypr" 2>/dev/null | head -1)
+  export HYPRLAND_INSTANCE_SIGNATURE
+fi
+
+enabled() { [[ -f $SHELL_JSON ]] && grep -qF "\"$PLUGIN_ID\"" "$SHELL_JSON"; }
+loaded() { [[ $(cat "$MARKER" 2>/dev/null) == on ]]; }
+
+# The next layout in the cycle. Omarchy's is tiling (dwindle), scrolling, floating; Primal comes last,
+# so Super + Alt + L (back) reaches it from tiling in one press.
+next_mode() {
+  local current=$1 direction=${2:-next}
+  if [[ $direction == back ]]; then
+    case $current in
+      dwindle) echo primal ;;
+      primal) echo floating ;;
+      floating) echo scrolling ;;
+      *) echo dwindle ;;
+    esac
+  else
+    case $current in
+      dwindle) echo scrolling ;;
+      scrolling) echo floating ;;
+      floating) echo primal ;;
+      *) echo dwindle ;;
+    esac
+  fi
+}
+
+current_mode() {
+  local ws=$1 layout
+  layout=$(hyprctl workspaces -j 2>/dev/null | jq -r --arg id "$ws" 'first(.[] | select((.id | tostring) == $id) | .tiledLayout) // empty')
+  if [[ $layout == "$LAYOUT" ]] || grep -qF "\"$LAYOUT\"" "$MODES_DIR/$ws.lua" 2>/dev/null; then
+    echo primal
+  else
+    omarchy-hyprland-workspace-layout-current "$ws"
+  fi
+}
+
+# Omarchy's notifications for layout changes replace one another; Primal's join them.
+notify_layout() {
+  local state=$STATE_HOME/omarchy/workspace-layout-notification last id
+  [[ -r $state ]] && read -r last <"$state"
+  if id=$(omarchy-notification-send -p -r "${last:-0}" -g 󱂬 "$1") && [[ $id =~ ^[0-9]+$ ]]; then
+    mkdir -p "$(dirname "$state")" && printf '%s\n' "$id" >"$state"
+  fi
+}
+
+primal_message() {
+  case $(omarchy-language 2>/dev/null) in
+    es*) echo "Disposición del espacio: Primal" ;;
+    *) echo "Workspace layout set to Primal" ;;
+  esac
+}
+
+mode_message() {
+  case $1 in
+    primal) primal_message ;;
+    scrolling) omarchy-i18n layout.workspaceScrolling ;;
+    floating) omarchy-i18n layout.workspaceFloating ;;
+    *) omarchy-i18n layout.workspaceTiling ;;
+  esac
+}
+
+refresh_shell() {
+  hyprctl eval 'if o and o.primal then o.primal.sync() end' >/dev/null 2>&1
+  omarchy-shell -q omarchy.workspaces refresh >/dev/null 2>&1
+  omarchy-shell -q omarchy.dock refresh >/dev/null 2>&1
+}
+
+# Apply a mode to a workspace and save it the way Omarchy's own toggle does.
+set_mode() {
+  local ws=$1 mode=$2 quiet=${3:-} value=$2 default
+  [[ $mode == primal ]] && value=$LAYOUT
+  local apply="o.workspace_mode({ workspace = \"$ws\", mode = \"$value\" })"
+  if ! hyprctl eval "$apply" >/dev/null 2>&1; then
+    [[ -n $quiet ]] || notify_layout "$(omarchy-i18n layout.needsReload)"
+    return 1
+  fi
+  default=$(omarchy-hyprland-workspace-layout-default)
+  if [[ $mode == "$default" ]]; then
+    rm -f "$MODES_DIR/$ws.lua"
+  else
+    mkdir -p "$MODES_DIR" && printf '%s\n' "$apply" >"$MODES_DIR/$ws.lua"
+  fi
+  [[ -n $quiet ]] || notify_layout "$(mode_message "$mode")"
+  # The titlebars floating workspaces wear load with the config, as Omarchy's toggle does it.
+  if [[ $mode == floating ]] && ! hyprctl plugin list -j 2>/dev/null | jq -e 'any(.[]?; .name == "hyprbars")' >/dev/null 2>&1; then
+    omarchy-restart-hyprctl >/dev/null 2>&1
+  fi
+}
+
+active_workspace() {
+  local ws
+  ws=$(hyprctl activeworkspace -j 2>/dev/null | jq -r '.id // empty')
+  # Named workspaces report a negative id and can't carry a layout of their own.
+  [[ $ws =~ ^[0-9]+$ ]] && echo "$ws"
+}
+
+cmd_layout() {
+  local direction=next ws current next
+  [[ ${1:-} == back ]] && direction=back
+  # With Primal off in Hyprland, Super + L is Omarchy's own cycle.
+  if ! loaded; then
+    [[ $direction == back ]] && exec omarchy-hyprland-workspace-layout-toggle back
+    exec omarchy-hyprland-workspace-layout-toggle
+  fi
+  ws=$(active_workspace) || exit 0
+  current=$(current_mode "$ws")
+  next=$(next_mode "$current" "$direction")
+  # Between Omarchy's own layouts, Omarchy's toggle does the work, word for word.
+  if [[ $current != primal && $next != primal ]]; then
+    [[ $direction == back ]] && exec omarchy-hyprland-workspace-layout-toggle back
+    exec omarchy-hyprland-workspace-layout-toggle
+  fi
+  set_mode "$ws" "$next"
+  refresh_shell
+  exit 0
+}
+
+cmd_on() {
+  local ws=${1:-}
+  [[ -n $ws ]] || ws=$(active_workspace) || { echo "primal: no numbered workspace is focused" >&2; exit 1; }
+  [[ $ws =~ ^[0-9]+$ ]] || { echo "primal: not a workspace number: $ws" >&2; exit 2; }
+  loaded || { echo "primal: Primal isn't loaded in Hyprland (see the README's Install)" >&2; exit 1; }
+  set_mode "$ws" primal || exit 1
+  refresh_shell
+}
+
+cmd_off() {
+  local ws=${1:-} default file id
+  default=$(omarchy-hyprland-workspace-layout-default)
+  if [[ -n $ws ]]; then
+    [[ $ws =~ ^[0-9]+$ ]] || { echo "primal: not a workspace number: $ws" >&2; exit 2; }
+    set_mode "$ws" "$default" quiet
+  else
+    for file in "$MODES_DIR"/[0-9]*.lua; do
+      [[ -f $file ]] && grep -qF "\"$LAYOUT\"" "$file" || continue
+      id=$(basename "$file" .lua)
+      set_mode "$id" "$default" quiet || rm -f "$file"
+    done
+  fi
+  refresh_shell
+}
+
+cmd_keys() {
+  [[ -s $LEARNED ]] || { echo "No key has learned its app yet."; return 0; }
+  awk -F'\t' '{ k = $1; gsub(/\+/, " + ", k); printf "%-28s %s\n", k, $3 }' "$LEARNED"
+}
+
+# "SUPER + SHIFT + K" -> "SHIFT+SUPER+K", as primal.lua keys them.
+key_id() {
+  local text=${1^^} key mods=()
+  text=${text// /}
+  IFS=+ read -ra parts <<<"$text"
+  (( ${#parts[@]} >= 2 )) || return 1
+  key=${parts[-1]}
+  unset 'parts[-1]'
+  for m in "${parts[@]}"; do
+    case $m in
+      CONTROL) m=CTRL ;;
+      WIN | LOGO | MOD4) m=SUPER ;;
+    esac
+    mods+=("$m")
+  done
+  printf '%s+%s\n' "$(printf '%s\n' "${mods[@]}" | sort -u | paste -sd+)" "$key"
+}
+
+cmd_forget() {
+  if [[ -n ${1:-} ]]; then
+    local id
+    id=$(key_id "$1") || { echo "primal: not a key: $1" >&2; exit 2; }
+    [[ -f $LEARNED ]] && awk -F'\t' -v k="$id" 'toupper($1) != k' "$LEARNED" >"$LEARNED.tmp" && mv "$LEARNED.tmp" "$LEARNED"
+  else
+    rm -f "$LEARNED"
+  fi
+  hyprctl eval 'if o and o.primal then o.primal.reload_learned() end' >/dev/null 2>&1
+  return 0
+}
+
+cmd_status() {
+  local workspaces keys
+  workspaces=$(hyprctl workspaces -j 2>/dev/null | jq -c --arg l "$LAYOUT" '[.[] | select(.tiledLayout == $l) | .id]' 2>/dev/null)
+  keys=$(awk -F'\t' '{ printf "%s\t%s\n", $1, $3 }' "$LEARNED" 2>/dev/null | jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t") | {(.[0]): .[1]}) | add // {}')
+  jq -n -c --argjson enabled "$(enabled && echo true || echo false)" --argjson loaded "$(loaded && echo true || echo false)" \
+    --argjson workspaces "${workspaces:-[]}" --argjson keys "${keys:-{\}}" \
+    '{enabled: $enabled, loaded: $loaded, workspaces: $workspaces, keys: $keys}'
+}
+
+# The plugin's service runs this as it starts and as it stops. Primal lives in Hyprland's config,
+# which reads whether the plugin is on as it loads: when the two disagree, reload Hyprland.
+cmd_sync() {
+  [[ ${1:-} == --later ]] && sleep 3
+  [[ -f $MARKER ]] || return 0 # Primal isn't in the Hyprland config: nothing to do
+  if enabled; then
+    loaded && return 0
+  else
+    loaded || return 0
+  fi
+  hyprctl reload >/dev/null 2>&1
+}
+
+case ${1:-help} in
+  layout) shift; cmd_layout "$@" ;;
+  on) shift; cmd_on "$@" ;;
+  off) shift; cmd_off "$@" ;;
+  keys) cmd_keys ;;
+  forget) shift; cmd_forget "$@" ;;
+  status) cmd_status ;;
+  sync) shift; cmd_sync "$@" ;;
+  next-mode) shift; next_mode "$@" ;;
+  key-id) shift; key_id "$@" ;;
+  help | -h | --help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

@@ -1,0 +1,6 @@
+#!/bin/bash
+# Redraw preview.png from tools/preview.svg.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+rsvg-convert --width 1280 tools/preview.svg -o preview.png
+echo "wrote preview.png"

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "ja818.primal",
+  "name": "Primal",
+  "version": "0.1.0",
+  "author": "Julian Arango",
+  "license": "MIT",
+  "description": "One workspace, one app at a time: an app's key brings its window to the front, filling the screen, with nothing behind it. A layout for Super + L.",
+  "kinds": ["service"],
+  "entryPoints": {
+    "service": "Service.qml"
+  }
+}

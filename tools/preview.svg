@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="820" viewBox="0 0 1280 820" font-family="JetBrainsMono Nerd Font, JetBrains Mono, monospace">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1f2a44"/>
+      <stop offset="0.55" stop-color="#2d3f5f"/>
+      <stop offset="1" stop-color="#3b2f4f"/>
+    </linearGradient>
+    <clipPath id="screen"><rect x="140" y="40" width="1000" height="560" rx="10"/></clipPath>
+  </defs>
+  <rect width="1280" height="820" fill="#13141c"/>
+
+  <!-- the screen: wallpaper, bar, one app filling the rest, see-through -->
+  <g clip-path="url(#screen)">
+    <rect x="140" y="40" width="1000" height="560" fill="url(#wall)"/>
+    <circle cx="960" cy="200" r="130" fill="#7aa2f7" opacity="0.45"/>
+    <circle cx="330" cy="470" r="170" fill="#bb9af7" opacity="0.4"/>
+    <rect x="140" y="40" width="1000" height="26" fill="#1a1b26"/>
+    <g font-size="13" fill="#c0caf5">
+      <text x="156" y="58" font-weight="bold">1</text><text x="176" y="58" opacity="0.5">2</text><text x="196" y="58" opacity="0.5">3</text>
+      <text x="580" y="58" opacity="0.85">Wednesday 09:41</text>
+    </g>
+    <rect x="140" y="66" width="1000" height="534" fill="#1a1b26" opacity="0.6"/>
+    <g font-size="15" fill="#c0caf5">
+      <text x="168" y="102" fill="#7aa2f7" font-weight="bold"># general</text>
+      <rect x="168" y="124" width="34" height="34" rx="6" fill="#9ece6a" opacity="0.8"/>
+      <text x="216" y="138" font-weight="bold">Ada</text><text x="216" y="156" opacity="0.8">shipped the build, it's on staging</text>
+      <rect x="168" y="178" width="34" height="34" rx="6" fill="#e0af68" opacity="0.8"/>
+      <text x="216" y="192" font-weight="bold">Linus</text><text x="216" y="210" opacity="0.8">looks good, merging</text>
+      <rect x="168" y="232" width="34" height="34" rx="6" fill="#bb9af7" opacity="0.8"/>
+      <text x="216" y="246" font-weight="bold">Grace</text><text x="216" y="264" opacity="0.8">one window, one app. nothing behind it.</text>
+      <rect x="168" y="548" width="944" height="32" rx="6" fill="none" stroke="#c0caf5" stroke-opacity="0.35"/>
+      <text x="182" y="569" opacity="0.5">Message #general</text>
+    </g>
+  </g>
+  <rect x="140" y="40" width="1000" height="560" rx="10" fill="none" stroke="#3b4261" stroke-width="2"/>
+  <text x="640" y="628" font-size="13" fill="#565f89" text-anchor="middle">the app you're on fills the screen; the wallpaper shows through it, not other windows</text>
+
+  <!-- off screen: the rest, each a key away -->
+  <text x="640" y="672" font-size="14" fill="#7aa2f7" text-anchor="middle" font-weight="bold">every app on the workspace, one key away</text>
+  <g font-size="13" fill="#c0caf5" text-anchor="middle">
+    <g transform="translate(160,690)">
+      <rect width="180" height="100" rx="8" fill="#1a1b26" stroke="#3b4261"/>
+      <text x="90" y="44">Browser</text><text x="90" y="74" fill="#e0af68">Super+Shift+Return</text>
+    </g>
+    <g transform="translate(360,690)">
+      <rect width="180" height="100" rx="8" fill="#1a1b26" stroke="#7aa2f7" stroke-width="2"/>
+      <text x="90" y="44" fill="#7aa2f7">Slack (in front)</text><text x="90" y="74" fill="#e0af68">Super+Shift+K</text>
+    </g>
+    <g transform="translate(560,690)">
+      <rect width="180" height="100" rx="8" fill="#1a1b26" stroke="#3b4261"/>
+      <text x="90" y="44">Email</text><text x="90" y="74" fill="#e0af68">Super+Shift+E</text>
+    </g>
+    <g transform="translate(760,690)">
+      <rect width="180" height="100" rx="8" fill="#1a1b26" stroke="#3b4261"/>
+      <text x="90" y="44">Editor</text><text x="90" y="74" fill="#e0af68">Super+Shift+N</text>
+    </g>
+    <g transform="translate(960,690)">
+      <rect width="160" height="100" rx="8" fill="#1a1b26" stroke="#3b4261" stroke-dasharray="5 4"/>
+      <text x="80" y="44" opacity="0.8">a new window</text><text x="80" y="74" fill="#e0af68" opacity="0.8">a chord you pick</text>
+    </g>
+  </g>
+</svg>
