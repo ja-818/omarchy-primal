@@ -63,6 +63,13 @@ To give a workspace to Primal, press **Super + L** until the notification says *
 after floating), or **Super + Alt + L** once from tiling. It stays Primal across logins, as
 Omarchy's own layouts do.
 
+### Update
+
+```bash
+omarchy plugin update ja818.primal
+omarchy restart shell   # the shell loads a new version of the bar widget only as it starts
+```
+
 ### Options
 
 Set `primal_options` above those two lines to change the defaults:
