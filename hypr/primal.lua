@@ -23,7 +23,8 @@
 --
 --   primal_options = {
 --     app_keys = { "SUPER + SHIFT" },        -- chords whose launch keys go to the app
---     new_window_keys = { "MOD3 + SHIFT" },  -- chords that open a new window of it
+--     new_window_keys = { "SUPER + CTRL + ALT + SHIFT" },  -- chords that open a new window of it
+--                                         -- ("MOD3 + SHIFT" with XKB's caps:hyper; see the README)
 --     skip = { "SUPER + SHIFT + I" },        -- keys to leave as they are
 --   }
 --

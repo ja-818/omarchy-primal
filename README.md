@@ -28,7 +28,7 @@ endorsed by him.
   [Stayin' Alive](https://github.com/ja-818/omarchy-stayin-alive), the scratchpad, the dock) comes
   to your Primal workspace, and an app the key has to launch opens there.
 - **A new window when you want one.** Optionally, another chord opens a new window of the app:
-  Shift + Caps + key, say, if Caps Lock is your Hyper key.
+  Shift + Caps + key, say, if Caps Lock is where your app keys live.
 - **Side by side stays possible.** Primal only runs on the workspaces you give it. Move a window
   to another workspace (Super + Shift + 2) to work with it next to something else; its app key
   takes you there.
@@ -70,15 +70,40 @@ Set `primal_options` above those two lines to change the defaults:
 ```lua
 primal_options = {
   app_keys = { "SUPER + SHIFT" },         -- chords whose launch keys go to their app (the default)
-  new_window_keys = { "MOD3 + SHIFT" },   -- chords that open a new window of the app (none by default)
+  new_window_keys = { "SUPER + CTRL + ALT + SHIFT" }, -- chords that open a new window (none by default)
   skip = { "SUPER + SHIFT + Q" },         -- app keys to leave as they are
 }
 ```
 
-`MOD3` is Caps Lock when it's mapped to Hyper (`kb_options = "caps:hyper"`). A chord in
-`new_window_keys` takes its key from each app key: with the line above, Shift + Caps + K opens a new
-Slack window. Pick a chord nothing else uses: Omarchy binds some Super + Shift + Ctrl and
-Super + Shift + Alt keys.
+A chord in `new_window_keys` takes its key from each app key: with the line above,
+Super + Ctrl + Alt + Shift + K opens a new Slack window. Pick a chord nothing else uses: Omarchy
+binds some Super + Shift + Ctrl and Super + Shift + Alt keys, and none on all four.
+
+#### Shift + Caps for a new window
+
+Which chord to use depends on what makes Caps Lock your app key:
+
+- **[keyd](https://github.com/rvaiya/keyd)**, with held Caps as Super + Shift: have Shift + Caps +
+  key send all four modifiers, and use `"SUPER + CTRL + ALT + SHIFT"` as above. In
+  `/etc/keyd/default.conf`:
+
+  ```ini
+  [main]
+  # Hold Caps: Super + Shift. Tap it: Caps Lock.
+  capslock = overload(hyper, capslock)
+
+  [hyper:M-S]
+
+  [hyper+shift]
+  a = C-A-M-S-a
+  b = C-A-M-S-b
+  # ...one line for each key you want, up to z
+  enter = C-A-M-S-enter
+  slash = C-A-M-S-slash
+  ```
+
+- **XKB**, with `kb_options = "caps:hyper"` in `~/.config/hypr/input.lua`: Caps Lock is `MOD3`, so
+  use `new_window_keys = { "MOD3 + SHIFT" }`.
 
 ## How a key knows its app
 
