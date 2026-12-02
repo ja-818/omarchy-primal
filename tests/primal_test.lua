@@ -106,7 +106,7 @@ end)
 test("is_app_command leaves Omarchy's utilities alone", function()
   eq(M.is_app_command("omarchy-launch-browser"), true)
   eq(M.is_app_command("uwsm-app -- obsidian"), true)
-  eq(M.is_app_command("'/home/u/.local/bin/amarchy' open"), true)
+  eq(M.is_app_command("'/home/u/.local/bin/obsidian' open"), true)
   eq(M.is_app_command("omacalc"), true)
   eq(M.is_app_command("omarchy-input-method cycle back"), false)
   eq(M.is_app_command("omarchy-toggle-bar"), false)
@@ -146,7 +146,7 @@ end)
 
 test("learned classes round-trip through the state file", function()
   local path = os.tmpname()
-  M.save_learned({ ["SHIFT+SUPER+K"] = { hash = "0000abcd", class = "Slack" }, ["MOD3+R"] = { hash = "00000001", class = "amarchy" } }, path)
+  M.save_learned({ ["SHIFT+SUPER+K"] = { hash = "0000abcd", class = "Slack" }, ["MOD3+R"] = { hash = "00000001", class = "obsidian" } }, path)
   local learned = M.load_learned(path)
   os.remove(path)
   eq(learned["SHIFT+SUPER+K"].class, "Slack")
@@ -175,14 +175,14 @@ test("a key learns from the window its command opens", function()
 end)
 
 test("a key learns from the window its command focuses", function()
-  local app = M.register_app(M.parse_chord("SUPER + SHIFT + R"), "Amarchy", "amarchy open")
-  windows = { { address = "0x1", class = "foot" }, { address = "0x2", class = "amarchy" } }
+  local app = M.register_app(M.parse_chord("SUPER + SHIFT + R"), "Obsidian", "obsidian open")
+  windows = { { address = "0x1", class = "foot" }, { address = "0x2", class = "obsidian" } }
   active = windows[1]
   local saved = M.save_learned
   M.save_learned = function() return true end
   M.expect(app)
-  M.learn_from_focus({ address = "0x2", class = "amarchy" })
-  eq(M.learned_class(app), "amarchy")
+  M.learn_from_focus({ address = "0x2", class = "obsidian" })
+  eq(M.learned_class(app), "obsidian")
   M.save_learned = saved
 end)
 
