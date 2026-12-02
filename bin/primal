@@ -219,8 +219,16 @@ cmd_status() {
 # The plugin's service runs this as it starts and as it stops. Primal lives in Hyprland's config,
 # which reads whether the plugin is on as it loads: when the two disagree, reload Hyprland.
 cmd_sync() {
-  [[ ${1:-} == --later ]] && sleep 3
   [[ -f $MARKER ]] || return 0 # Primal isn't in the Hyprland config: nothing to do
+  if [[ ${1:-} == --later ]]; then
+    # Stopping is also a plugin reload or a shell restart, which start the service again.
+    sleep 3
+  else
+    # Turning the plugin on starts the service before the shell saves shell.json, and
+    # Hyprland reads it from there: give the save a moment.
+    local tries=0
+    until enabled || (( ++tries > 50 )); do sleep 0.1; done
+  fi
   if enabled; then
     loaded && return 0
   else
