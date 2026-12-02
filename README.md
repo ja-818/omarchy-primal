@@ -34,6 +34,9 @@ endorsed by him.
   takes you there.
 - **Instant.** Windows on a Primal workspace switch without animation; elsewhere Omarchy's
   animations are untouched.
+- **In the bar.** Omarchy's workspace numbers draw the layout of the workspace you're on as a
+  shape: a square tiles, a circle scrolls, a triangle floats, and a diamond is Primal. Clicking it
+  cycles through all four, as Super + L does.
 
 ## Install
 
@@ -51,6 +54,10 @@ local found = io.open(primal); if found then found:close(); dofile(primal) end
 ```
 
 Then `hyprctl reload && hyprctl configerrors`. The plugin never edits your Hyprland config itself.
+
+Turning the plugin on also puts its workspaces widget in the bar, in the place of Omarchy's
+(*Workspaces (Primal)*: the same widget, knowing Primal). Turning it off or removing it puts
+Omarchy's back.
 
 To give a workspace to Primal, press **Super + L** until the notification says *Primal* (it comes
 after floating), or **Super + Alt + L** once from tiling. It stays Primal across logins, as
@@ -120,11 +127,16 @@ primal=~/.config/omarchy/plugins/ja818.primal/bin/primal
   `$XDG_RUNTIME_DIR/primal/loaded`. No network access, no root, no daemon.
 - The plugin's service only keeps Hyprland in step with the plugin: turning the plugin on or off
   reloads Hyprland, which loads Primal or leaves it out.
+- The bar widget is Omarchy's own: it reads Omarchy's `Workspaces.qml` as installed, adds the
+  diamond and Primal's cycle to it, and creates it, so everything else follows Omarchy's updates.
+  The manifest marks it a stand-in for `omarchy.workspaces` (`clonedFrom`), which is how the bar
+  swaps one for the other.
 
 ## Limits
 
-- The bar's layout icon shows tiling's square on a Primal workspace, and clicking it runs
-  Omarchy's own cycle, which skips Primal. Super + L is the way in.
+- Should an Omarchy update change the two lines of its workspaces widget that Primal edits, the
+  bar shows Omarchy's widget unchanged (no diamond, Omarchy's cycle) until Primal catches up.
+  Super + L keeps working either way.
 - Tested on one monitor. Off-screen windows wait below their monitor; Hyprland should never draw
   them on another, but multi-monitor setups haven't been tried yet.
 
@@ -140,11 +152,13 @@ primal=~/.config/omarchy/plugins/ja818.primal/bin/primal
    omarchy plugin remove ja818.primal
    ```
 
+   The bar gets Omarchy's workspaces widget back.
+
 4. Optionally delete what keys learned: `rm -r ~/.local/state/primal`.
 
 Turning the plugin off (`omarchy plugin disable ja818.primal`) turns Primal off too: Hyprland
-reloads, Primal workspaces tile, and app keys do what they did before. Turning it back on brings
-it all back.
+reloads, Primal workspaces tile, app keys do what they did before, and the bar has Omarchy's
+workspaces widget again. Turning it back on brings it all back.
 
 ## Requirements
 
@@ -155,7 +169,7 @@ it all back.
 
 ```bash
 lua tests/primal_test.lua   # the Hyprland side, against a fake Hyprland
-bash tests/cli_test.sh      # the command line's layout cycle and key names
+bash tests/cli_test.sh      # the command line: layout cycle, key names, sync (in a sandbox)
 omarchy plugin validate .
 tools/render-preview        # redraw preview.png
 ```
