@@ -273,6 +273,68 @@ function M.webapp_class_pattern(command)
   return "^%a[%w]*%-" .. pattern_escape(name) .. "%-" .. (profile and pattern_escape(profile) or ".+") .. "$"
 end
 
+-- A web app also opens windows of its own at other addresses of its site: a
+-- Zoom call from https://app.zoom.us/wc/home is chrome-app.zoom.us__wc_join_<id>-Default.
+-- Those belong to the key of that site whose address is closest, by path
+-- segment, and on a tie to the more general one: with only a Zoom key, every
+-- Zoom window is Zoom's; with keys for https://x.com/ and
+-- https://x.com/compose/post, the compose window is the second key's and the
+-- rest the first's.
+function M.webapp_site(command)
+  if not M.webapp_class_pattern(command) then
+    return nil
+  end
+  local url = command:match("https?://[^%s'\"]+")
+  local host, path = url:match("^https?://([^/?#]+)([^?#]*)")
+  local profile = command:match("%-%-profile%-directory=['\"]?([^%s'\"]+)")
+  return {
+    host = host,
+    path = (path == "" and "/" or path):gsub("/", "_"),
+    pattern = "^%a[%w]*%-" .. pattern_escape(host) .. "(_.*)%-" .. (profile and pattern_escape(profile) or ".+") .. "$",
+  }
+end
+
+local function segments(path)
+  local list = {}
+  for segment in path:gmatch("[^_]+") do
+    table.insert(list, segment)
+  end
+  return list
+end
+
+local function shared_segments(a, b)
+  local n = 0
+  while a[n + 1] and a[n + 1] == b[n + 1] do
+    n = n + 1
+  end
+  return n
+end
+
+-- Whether a window of the app's site belongs to this key rather than to a
+-- closer key of the same site.
+local function site_matches(app, class)
+  local path = class:match(app.site.pattern)
+  if not path then
+    return false
+  end
+  local window = segments(path)
+  local best, best_shared, best_length
+  local candidates = { app }
+  for _, other in pairs(M.apps) do
+    if other ~= app and other.site and other.site.host == app.site.host and class:match(other.site.pattern) then
+      table.insert(candidates, other)
+    end
+  end
+  for _, candidate in ipairs(candidates) do
+    local key = segments(candidate.site.path)
+    local shared = shared_segments(window, key)
+    if not best or shared > best_shared or (shared == best_shared and #key < best_length) then
+      best, best_shared, best_length = candidate.site.path, shared, #key
+    end
+  end
+  return best == app.site.path
+end
+
 -- ---------------------------------------------------------------- learned apps
 
 function M.load_learned(path)
@@ -325,6 +387,7 @@ function M.register_app(chord, description, command)
     command = command,
     new_command = M.new_window_command(command),
     pattern = M.webapp_class_pattern(command),
+    site = M.webapp_site(command),
     hash = hash(command),
   }
   M.apps[app.id] = app
@@ -342,6 +405,9 @@ end
 function M.matches(app, class)
   if type(class) ~= "string" or class == "" then
     return false
+  end
+  if app.site then
+    return site_matches(app, class)
   end
   if app.pattern then
     return class:match(app.pattern) ~= nil

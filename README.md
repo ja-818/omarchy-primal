@@ -115,7 +115,9 @@ Which chord to use depends on what makes Caps Lock your app key:
 ## How a key knows its app
 
 - **Web apps** (Omarchy's *Web Apps*, `omarchy-launch-webapp`): read from the key's address and
-  browser profile, the way Chromium names their windows, so two profiles never mix.
+  browser profile, the way Chromium names their windows, so two profiles never mix. The windows a
+  web app opens at other addresses of its site (a Zoom call, a Slack huddle) are the key's too; when
+  two keys share a site (X and X Post), each window goes to the key with the closest address.
 - **Everything else**: learned. The first time a key launches its app, the window that opens (or
   the one its command focuses) is the key's app from then on. Rebind the key to something else and
   it learns again.
