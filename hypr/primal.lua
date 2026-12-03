@@ -54,12 +54,10 @@ end
 local HOME = getenv("HOME", "")
 local CONFIG_HOME = getenv("XDG_CONFIG_HOME", HOME .. "/.config")
 local STATE_HOME = getenv("XDG_STATE_HOME", HOME .. "/.local/state")
-local RUNTIME = getenv("XDG_RUNTIME_DIR", "/tmp")
 
 M.paths = {
   shell = CONFIG_HOME .. "/omarchy/shell.json",
   learned = STATE_HOME .. "/primal/apps",
-  marker = RUNTIME .. "/primal/loaded",
 }
 
 local source = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
@@ -855,16 +853,10 @@ function M.enabled()
   return text:find('"' .. PLUGIN_ID .. '"', 1, true) ~= nil
 end
 
+-- Whether Primal is loaded, for the plugin's service and the bar: `primal mark` writes it only into a
+-- private runtime folder of this user's ($XDG_RUNTIME_DIR), never into shared storage like /tmp.
 local function write_marker(state)
-  local file = io.open(M.paths.marker, "w")
-  if not file then
-    os.execute("mkdir -p " .. shell_quote(M.paths.marker:match("^(.*)/[^/]*$")))
-    file = io.open(M.paths.marker, "w")
-  end
-  if file then
-    file:write(state, "\n")
-    file:close()
-  end
+  os.execute(shell_quote(M.dir .. "/bin/primal") .. " mark " .. state .. " >/dev/null 2>&1")
 end
 
 function M.reload_learned()

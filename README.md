@@ -158,7 +158,8 @@ primal=~/.config/omarchy/plugins/ja818.primal/bin/primal
   layouts to Omarchy's toggle).
 - Files: learned keys in `~/.local/state/primal/apps`; Primal workspaces in Omarchy's own
   `~/.local/state/omarchy/workspace-layouts/`; whether Primal is loaded in
-  `$XDG_RUNTIME_DIR/primal/loaded`. No network access, no root, no daemon.
+  `$XDG_RUNTIME_DIR/primal/loaded`, written only into a private runtime folder of yours, never into
+  shared storage like /tmp. No network access, no root, no daemon.
 - The plugin's service only keeps Hyprland in step with the plugin: turning the plugin on or off
   reloads Hyprland, which loads Primal or leaves it out.
 - The bar widget is Omarchy's own: it reads Omarchy's `Workspaces.qml` as installed, adds the

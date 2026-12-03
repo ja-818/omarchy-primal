@@ -237,6 +237,23 @@ cmd_sync() {
   hyprctl reload >/dev/null 2>&1
 }
 
+# For primal.lua as it loads: record whether Primal is in Hyprland's config, for sync and status. Only
+# in a runtime folder this user owns and nobody else can write to (as $XDG_RUNTIME_DIR is); Primal's
+# folder in it is made private, and the marker is replaced by a rename, so no link there is followed.
+private_dir() { [[ -d $1 && ! -L $1 && -O $1 && -z $(find "$1" -maxdepth 0 -perm /022) ]]; }
+cmd_mark() {
+  local state=${1:-} dir=${MARKER%/*} tmp
+  [[ $state == on || $state == off ]] || { echo "primal: mark on|off" >&2; return 2; }
+  private_dir "$RUNTIME" || return 1
+  [[ -e $dir || -L $dir ]] || mkdir -m 700 "$dir" || return 1
+  private_dir "$dir" || return 1
+  tmp=$(mktemp "$dir/.loaded.XXXXXX") || return 1
+  if ! { printf '%s\n' "$state" >"$tmp" && mv -fT "$tmp" "$MARKER"; }; then
+    rm -f "$tmp"
+    return 1
+  fi
+}
+
 case ${1:-help} in
   layout) shift; cmd_layout "$@" ;;
   on) shift; cmd_on "$@" ;;
@@ -245,6 +262,7 @@ case ${1:-help} in
   forget) shift; cmd_forget "$@" ;;
   status) cmd_status ;;
   sync) shift; cmd_sync "$@" ;;
+  mark) shift; cmd_mark "$@" ;;
   next-mode) shift; next_mode "$@" ;;
   key-id) shift; key_id "$@" ;;
   help | -h | --help) usage ;;

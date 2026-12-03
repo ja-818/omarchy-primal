@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "ja818.primal",
   "name": "Primal",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": "Julian Arango",
   "license": "MIT",
   "description": "One workspace, one app at a time: an app's key brings its window to the front, filling the screen, with nothing behind it. A layout for Super + L.",
