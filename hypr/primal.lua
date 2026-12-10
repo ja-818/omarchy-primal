@@ -15,8 +15,8 @@
 --   dock). Only when the app has no window does the key launch it, on the Primal
 --   workspace you use. Pressed again on the app, the key steps through its
 --   windows. Which app a key belongs to is learned from the window its command
---   opens (a web app's is read from its address), and kept in
---   ~/.local/state/primal/apps.
+--   opens (a web app's is read from its address), never another key's, and kept
+--   in ~/.local/state/primal/apps.
 --
 -- Load it from ~/.config/hypr/hyprland.lua before Omarchy's defaults, so it sees
 -- their app keys (see the README). Options, in a table set before that line:
@@ -392,10 +392,22 @@ function M.register_app(chord, description, command)
   return app
 end
 
--- The class this key learned, as long as it still runs the command it learned it from.
+-- Whether a window class is another key's app: a web app key's, by its address, or (unless
+-- only addresses count) one that another key learned. Keys that run the same command share it.
+local function claimed(app, class, by_address)
+  for _, other in pairs(M.apps) do
+    if other ~= app and other.hash ~= app.hash and (other.pattern or not by_address) and M.matches(other, class) then
+      return true
+    end
+  end
+  return false
+end
+
+-- The class this key learned, as long as it still runs the command it learned it from and no
+-- web app key's address claims it (a lesson from before keys checked that is learned again).
 function M.learned_class(app)
   local learned = M.learned[app.id]
-  if learned and learned.hash == app.hash then
+  if learned and learned.hash == app.hash and not claimed(app, learned.class, true) then
     return learned.class
   end
 end
@@ -413,15 +425,21 @@ function M.matches(app, class)
   return M.learned_class(app) == class
 end
 
+-- Whether the key now knows this class as its app. Never another key's: an app that starts slowly
+-- is not mistaken for another key's window opening or taking focus meanwhile.
 function M.learn(app, class)
   if app.pattern or type(class) ~= "string" or class == "" or class:find("[\t\n]") then
-    return
+    return false
   end
   if M.learned_class(app) == class then
-    return
+    return true
+  end
+  if claimed(app, class, false) then
+    return false
   end
   M.learned[app.id] = { hash = app.hash, class = class }
   M.save_learned(M.learned)
+  return true
 end
 
 local function address_number(window)
@@ -669,7 +687,8 @@ function M.show(window)
   end
 end
 
--- What the key's command opens or focuses next teaches the key its app.
+-- What the key's command opens or focuses next teaches the key its app, unless it is another
+-- key's; the lesson waits for the next window then. Another app key pressed ends it.
 local pending = nil
 local generation = 0
 
@@ -700,8 +719,9 @@ end
 
 function M.learn_from_open(window)
   if pending and window and window.address and not pending.before[window.address] then
-    M.learn(pending.app, window.class)
-    pending = nil
+    if M.learn(pending.app, window.class) then
+      pending = nil
+    end
   end
 end
 
@@ -710,12 +730,15 @@ function M.learn_from_focus(window)
     return
   end
   if window.address ~= pending.active and pending.before[window.address] then
-    M.learn(pending.app, window.class)
-    pending = nil
+    if M.learn(pending.app, window.class) then
+      pending = nil
+    end
   end
 end
 
 function M.launch(app, new_window)
+  -- The focus Primal moves on its way (to the Primal workspace) teaches no key.
+  pending = nil
   local home = M.home_workspace()
   local current = hl.get_active_workspace()
   if home and current and home ~= current.id then
@@ -736,6 +759,7 @@ function M.windows_of(app)
 end
 
 function M.go(app)
+  pending = nil
   local active = hl.get_active_window()
   local window = M.choose(app, M.windows_of(app), active)
   if not window then
@@ -831,6 +855,9 @@ function M.wrap(bind)
         end
         return
       end
+    end
+    if chord then
+      M.apps[chord.id] = nil -- no app key any more, so it claims no app
     end
 
     local toggle = M.layout_toggle_command(dispatcher)

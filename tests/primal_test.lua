@@ -8,10 +8,12 @@ package.preload["default.hypr.helpers"] = function() return true end
 
 local dispatched, bound, unbound, timers = {}, {}, {}, {}
 local windows, active, workspaces, active_ws = {}, nil, {}, nil
+local on_dispatch = nil -- what Hyprland does as a dispatch lands (a focus event, say)
 
 local function reset()
   dispatched, bound, unbound, timers = {}, {}, {}, {}
   windows, active, workspaces, active_ws = {}, nil, {}, nil
+  on_dispatch = nil
 end
 
 local function describe(kind)
@@ -26,7 +28,10 @@ _G.hl = {
     workspace = { toggle_special = describe("toggle_special") },
     exec_cmd = describe("exec"),
   },
-  dispatch = function(d) table.insert(dispatched, d) end,
+  dispatch = function(d)
+    table.insert(dispatched, d)
+    if on_dispatch then on_dispatch(d) end
+  end,
   exec_cmd = function(cmd) table.insert(dispatched, { kind = "exec", spec = cmd }) end,
   bind = function(keys, dispatcher) bound[keys] = dispatcher end,
   unbind = function(keys) table.insert(unbound, keys) bound[keys] = nil end,
@@ -183,6 +188,122 @@ test("a key learns from the window its command focuses", function()
   M.expect(app)
   M.learn_from_focus({ address = "0x2", class = "obsidian" })
   eq(M.learned_class(app), "obsidian")
+  M.save_learned = saved
+end)
+
+local CALENDAR = "omarchy-launch-webapp 'https://calendar.google.com/' --profile-directory=Default"
+local CALENDAR_CLASS = "chrome-calendar.google.com__-Default"
+
+-- An app that starts slowly: before its window comes, another key's web app opens (apps started at
+-- login) or takes focus.
+test("a key never learns a window another key's address claims", function()
+  M.register_app(M.parse_chord("SUPER + SHIFT + C"), "Calendar", CALENDAR)
+  local notes = M.register_app(M.parse_chord("SUPER + SHIFT + R"), "Notes", "'/home/u/.local/bin/notes' open")
+  windows = { { address = "0x1", class = "foot" }, { address = "0x2", class = CALENDAR_CLASS } }
+  active = windows[1]
+  local saved = M.save_learned
+  M.save_learned = function() return true end
+  M.expect(notes)
+  M.learn_from_open({ address = "0x3", class = CALENDAR_CLASS })
+  eq(M.learned_class(notes), nil, "a calendar window that opens")
+  M.learn_from_focus(windows[2])
+  eq(M.learned_class(notes), nil, "the calendar taking focus")
+  M.learn_from_open({ address = "0x4", class = "notes" })
+  eq(M.learned_class(notes), "notes", "its own window, when it comes")
+  M.save_learned = saved
+end)
+
+test("a key that learned another key's web app goes back to its own command", function()
+  M.register_app(M.parse_chord("SUPER + SHIFT + C"), "Calendar", CALENDAR)
+  local notes = M.register_app(M.parse_chord("SUPER + SHIFT + R"), "Notes", "'/home/u/.local/bin/notes' open")
+  M.learned[notes.id] = { hash = notes.hash, class = CALENDAR_CLASS }
+  local ws = { id = 11, tiled_layout = "dwindle", monitor = { name = "eDP-1" } }
+  workspaces, active_ws = { ws }, ws
+  windows = { { address = "0x2", class = CALENDAR_CLASS, workspace = ws, focus_history_id = 1 } }
+  active = { address = "0x1", class = "foot", workspace = ws }
+  local saved = M.save_learned
+  M.save_learned = function() return true end
+  M.go(notes)
+  eq(kinds(), "exec", "runs its command instead of going to the calendar")
+  M.learn_from_open({ address = "0x4", class = "notes" })
+  eq(M.learned_class(notes), "notes", "and learns again")
+  M.save_learned = saved
+end)
+
+test("a key never learns a window another key learned", function()
+  local obsidian = M.register_app(M.parse_chord("SUPER + SHIFT + O"), "Obsidian", "uwsm-app -- obsidian")
+  M.learned[obsidian.id] = { hash = obsidian.hash, class = "obsidian" }
+  local notes = M.register_app(M.parse_chord("SUPER + SHIFT + R"), "Notes", "'/home/u/.local/bin/notes' open")
+  local saved = M.save_learned
+  M.save_learned = function() return true end
+  M.expect(notes)
+  M.learn_from_open({ address = "0x3", class = "obsidian" })
+  eq(M.learned_class(notes), nil, "notes")
+  eq(M.learned_class(obsidian), "obsidian", "obsidian keeps it")
+  M.save_learned = saved
+end)
+
+test("keys that run the same command share their app", function()
+  local b = M.register_app(M.parse_chord("SUPER + SHIFT + B"), "Browser", "omarchy-launch-browser")
+  local enter = M.register_app(M.parse_chord("SUPER + SHIFT + RETURN"), "Browser", "omarchy-launch-browser")
+  M.learned[b.id] = { hash = b.hash, class = "chromium" }
+  local saved = M.save_learned
+  M.save_learned = function() return true end
+  M.expect(enter)
+  M.learn_from_open({ address = "0x2", class = "chromium" })
+  eq(M.learned_class(enter), "chromium")
+  M.save_learned = saved
+end)
+
+test("a key bound to something else no longer claims its app", function()
+  local bind = M.wrap(o.bind)
+  bind("SUPER + SHIFT + O", "Obsidian", "uwsm-app -- obsidian")
+  M.learned["SHIFT+SUPER+O"] = { hash = M.apps["SHIFT+SUPER+O"].hash, class = "obsidian" }
+  bind("SUPER + SHIFT + O", "Toggle bar", "omarchy-toggle-bar")
+  local notes = M.register_app(M.parse_chord("SUPER + SHIFT + R"), "Notes", "obsidian open")
+  local saved = M.save_learned
+  M.save_learned = function() return true end
+  M.expect(notes)
+  M.learn_from_open({ address = "0x2", class = "obsidian" })
+  eq(M.learned_class(notes), "obsidian")
+  M.save_learned = saved
+end)
+
+test("pressing another app key ends the last key's lesson", function()
+  local notes = M.register_app(M.parse_chord("SUPER + SHIFT + R"), "Notes", "'/home/u/.local/bin/notes' open")
+  local files = M.register_app(M.parse_chord("SUPER + SHIFT + F"), "Files", "omarchy-launch-nautilus")
+  local primal = { id = 11, tiled_layout = "lua:primal", monitor = { name = "eDP-1" } }
+  local side = { id = 12, tiled_layout = "dwindle", monitor = { name = "eDP-1" } }
+  local writer = { address = "0x2", class = "libreoffice-writer", workspace = primal }
+  workspaces, active_ws = { primal, side }, side
+  windows = { { address = "0x1", class = "foot", workspace = side }, writer }
+  active = windows[1]
+  local saved = M.save_learned
+  M.save_learned = function() return true end
+  M.expect(notes)
+  -- Notes is still starting when Files is pressed: Primal goes to the Primal workspace to launch
+  -- it, and Hyprland focuses the window in front there.
+  on_dispatch = function(d)
+    if d.kind == "focus" and d.spec.workspace then
+      active = writer
+      M.learn_from_focus(writer)
+    end
+  end
+  M.go(files)
+  eq(M.learned_class(notes), nil, "notes, Files launched")
+  eq(M.learned_class(files), nil, "files")
+  -- The same on the way to an app's window on the Primal workspace.
+  local slack = M.register_app(M.parse_chord("SUPER + SHIFT + K"), "Slack", "omarchy-launch-webapp 'https://app.slack.com/client'")
+  table.insert(windows, { address = "0x3", class = "chrome-app.slack.com__client-Default", workspace = primal })
+  active, active_ws = windows[1], side
+  M.expect(notes)
+  M.go(slack)
+  eq(M.learned_class(notes), nil, "notes, Slack shown")
+  -- And on the way to a new window.
+  active, active_ws = windows[1], side
+  M.expect(notes)
+  M.launch(slack, true)
+  eq(M.learned_class(notes), nil, "notes, a new Slack window")
   M.save_learned = saved
 end)
 

@@ -121,6 +121,11 @@ Which chord to use depends on what makes Caps Lock your app key:
 - **Everything else**: learned. The first time a key launches its app, the window that opens (or
   the one its command focuses) is the key's app from then on. Rebind the key to something else and
   it learns again.
+- **Never another key's app.** A key doesn't learn a window that belongs to another key (a web
+  app's, or one another key learned), so an app that starts slowly isn't mistaken for whatever
+  opens or takes focus first, like the apps that start with you at login; the key waits for its
+  own window. A key that learned a web app's window before Primal checked for this runs its
+  command again and learns its own. Keys that run the same command share their app.
 - **Not app keys**: Omarchy's own utilities on the chord (`omarchy-toggle-*`, the input method,
   menus, `hyprctl` calls) are left as they are, as are keys with other modifiers
   (Super + Shift + Alt + B still opens a private window).
